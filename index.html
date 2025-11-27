@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Local Weather & Forecast - Vikas Sharma</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/weather-icons/2.0.12/css/weather-icons.min.css"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    body { font-family: 'Inter', sans-serif; transition: background 1s ease; }
+    .glass { background: rgba(255,255,255,0.12); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.2); }
+    .forecast-card { background: rgba(255,255,255,0.1); }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-blue-500 to-purple-600 text-white">
+
+  <div class="container mx-auto p-6 max-w-5xl">
+
+    <!-- Header -->
+    <div class="text-center my-10">
+      <h1 class="text-5xl font-bold mb-3">Local Weather Report</h1>
+      <p class="text-xl opacity-90">Real-time weather + 7-day forecast</p>
+    </div>
+
+    <!-- Search + Current Weather -->
+    <div class="glass rounded-3xl p-8 mb-8 shadow-2xl">
+      <div class="flex flex-col md:flex-row gap-4 mb-8">
+        <input type="text" id="cityInput" placeholder="Search city (e.g. Delhi, London)" 
+               class="flex-1 px-6 py-4 bg-white/20 rounded-2xl outline-none text-white placeholder-gray-200 text-lg"/>
+        <button onclick="searchCity()" class="bg-white/30 hover:bg-white/40 px-10 py-4 rounded-2xl font-semibold">
+          Search
+        </button>
+        <button onclick="getLocation()" class="bg-green-600 hover:bg-green-700 px-8 py-4 rounded-2xl font-semibold">
+          <i class="fas fa-location-arrow mr-2"></i>Use My Location
+        </button>
+      </div>
+
+      <div id="currentWeather" class="text-center hidden">
+        <h2 class="text-4xl font-bold mb-2" id="cityName">Bikaner</h2>
+        <p class="text-2xl opacity-90" id="currentDate"></p>
+        
+        <div class="flex justify-center items-center my-8 gap-10">
+          <i id="currentIcon" class="text-9xl"></i>
+          <div>
+            <p class="text-8xl font-bold" id="currentTemp">28°C</p>
+            <p class="text-3xl capitalize" id="currentDesc">Clear Sky</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
+          <div class="forecast-card rounded-2xl py-5">
+            <p class="text-3xl font-bold" id="feelsLike">30°</p>
+            <p class="text-sm opacity-80">Feels Like</p>
+          </div>
+          <div class="forecast-card rounded-2xl py-5">
+            <p class="text-3xl font-bold" id="humidity">55%</p>
+            <p class="text-sm opacity-80">Humidity</p>
+          </div>
+          <div class="forecast-card rounded-2xl py-5">
+            <p class="text-3xl font-bold" id="wind">12 km/h</p>
+            <p class="text-sm opacity-80">Wind Speed</p>
+          </div>
+          <div class="forecast-card rounded-2xl py-5">
+            <p class="text-3xl font-bold" id="pressure">1013 mb</p>
+            <p class="text-sm opacity-80">Pressure</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7-Day Forecast -->
+    <h2 class="text-3xl font-bold text-center mb-6">7-Day Forecast</h2>
+    <div id="forecast" class="grid grid-cols-2 md:grid-cols-7 gap-4"></div>
+  </div>
+
+  <script>
+    const API_KEY = "066a0a693ea1ac2b788b13b5c05ad773";
+    
+    async function fetchWeather(city = "Bikaner") {
+      try {
+        const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&units=metric&appid=${API_KEY}`);
+        const data = await res.json();
+        if (data.cod !== 200) throw new Error();
+        displayCurrent(data);
+        
+        const forecastRes = await fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${city}&units=metric&appid=${API_KEY}`);
+        const forecastData = await forecastRes.json();
+        displayForecast(forecastData);
+        
+        changeBackground(data.weather[0].icon);
+      } catch {
+        alert("City not found! Try again.");
+      }
+    }
+
+    function displayCurrent(d) {
+      document.getElementById("currentWeather").classList.remove("hidden");
+      document.getElementById("cityName").textContent = `${d.name}, ${d.sys.country}`;
+      document.getElementById("currentDate").textContent = new Date().toLocaleDateString('en-IN', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+      document.getElementById("currentTemp").textContent = Math.round(d.main.temp) + "°C";
+      document.getElementById("currentDesc").textContent = d.weather[0].description;
+      document.getElementById("feelsLike").textContent = Math.round(d.main.feels_like) + "°";
+      document.getElementById("humidity").textContent = d.main.humidity + "%";
+      document.getElementById("wind").textContent = Math.round(d.wind.speed * 3.6) + " km/h";
+      document.getElementById("pressure").textContent = d.main.pressure + " mb";
+      document.getElementById("currentIcon").innerHTML = `<i class="wi wi-owm-${d.weather[0].icon}"></i>`;
+    }
+
+    function displayForecast(data) {
+      const forecastDiv = document.getElementById("forecast");
+      forecastDiv.innerHTML = "";
+      const daily = data.list.filter((item, i) => i % 8 === 0).slice(0, 7);
+      
+      daily.forEach(day => {
+        const date = new Date(day.dt * 1000);
+        forecastDiv.innerHTML += `
+          <div class="forecast-card rounded-2xl p-5 text-center hover:scale-105 transition">
+            <p class="font-semibold">${date.toLocaleDateString('en-IN', {weekday:'short'})}</p>
+            <p class="text-sm">${date.getDate()} ${date.toLocaleDateString('en-IN', {month:'short'})}</p>
+            <i class="wi wi-owm-${day.weather[0].icon} text-5xl my-3"></i>
+            <p class="text-2xl font-bold">${Math.round(day.main.temp)}°</p>
+            <p class="text-sm capitalize opacity-80">${day.weather[0].description}</p>
+          </div>
+        `;
+      });
+    }
+
+    function changeBackground(icon) {
+      const body = document.body;
+      body.className = "min-h-screen text-white transition-all duration-1000 ";
+      if (icon.includes('n')) body.classList.add("bg-gradient-to-br", "from-slate-900", "to-purple-900");
+      else if (icon.includes('01')) body.classList.add("bg-gradient-to-br", "from-yellow-400", "to-orange-500");
+      else if (icon.includes('02') || icon.includes('03') || icon.includes('04')) body.classList.add("bg-gradient-to-br", "from-gray-500", "to-gray-700");
+      else if (icon.includes('09') || icon.includes('10')) body.classList.add("bg-gradient-to-br", "from-blue-700", "to-indigo-900");
+      else if (icon.includes('13')) body.classList.add("bg-gradient-to-br", "from-gray-300", "to-blue-300");
+      else body.classList.add("bg-gradient-to-br", "from-blue-500", "to-purple-600");
+    }
+
+    function searchCity() {
+      const city = document.getElementById("cityInput").value.trim() || "Bikaner";
+      fetchWeather(city);
+    }
+
+    function getLocation() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(pos => {
+          fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&units=metric&appid=${API_KEY}`)
+            .then(r => r.json()).then(d => fetchWeather(d.name));
+        });
+      }
+    }
+
+    // Enter key + auto load
+    document.getElementById("cityInput").addEventListener("keypress", e => e.key === "Enter" && searchCity());
+    window.onload = () => fetchWeather();
+  </script>
+</body>
+</html>
